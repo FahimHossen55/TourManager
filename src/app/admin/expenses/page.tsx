@@ -1,0 +1,6 @@
+import AdminLedger from "@/components/admin-ledger";
+import { workspaceData } from "@/lib/admin-data";
+export default async function Page() {
+  const data = await workspaceData(false);
+  return <AdminLedger resource="expenses" {...data} />;
+}

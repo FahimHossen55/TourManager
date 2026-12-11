@@ -1,0 +1,104 @@
+begin;
+
+drop policy "Public can read tour" on public.tour_settings;
+drop policy "Public can read active member aggregates" on public.members;
+drop policy "Public can read active expenses" on public.expenses;
+drop policy "Public can read limited activity" on public.activity_events;
+drop policy "Admin activity write" on public.activity_events;
+revoke all on public.admin_users,public.members,public.expenses,public.payments,public.tour_settings,public.activity_events,public.notifications from public,anon,authenticated;
+grant select,insert,update on public.members,public.expenses,public.payments,public.tour_settings to authenticated;
+grant select on public.activity_events,public.notifications to authenticated;
+grant update(read) on public.notifications to authenticated;
+create unique index admin_singleton on public.admin_users ((true));
+create unique index tour_singleton on public.tour_settings ((true));
+insert into public.tour_settings(name) select 'Our group tour' where not exists(select from public.tour_settings);
+alter table public.members add constraint member_name_present check(length(trim(name)) between 1 and 120);
+alter table public.expenses add constraint expense_text_valid check(length(trim(title)) between 1 and 160 and length(trim(category)) between 1 and 80);
+alter table public.tour_settings add constraint tour_name_present check(length(trim(name)) between 1 and 160);
+create index activity_recent on public.activity_events(created_at desc);
+
+create function public.stamp_record() returns trigger language plpgsql set search_path='' as $$
+begin
+  new.updated_at := now();
+  if tg_table_name in ('payments','expenses') then
+    new.updated_by := auth.uid();
+    if tg_op = 'INSERT' then new.created_by := auth.uid(); else new.created_by := old.created_by; end if;
+  end if;
+  if tg_table_name='payments' then
+    if tg_op='INSERT' or new.member_id is distinct from old.member_id then
+      perform 1 from public.members where id=new.member_id and not archived for share;
+      if not found then raise exception 'Select a current member'; end if;
+    end if;
+  end if;
+  return new;
+end $$;
+
+create function public.record_event() returns trigger language plpgsql security definer set search_path='' as $$
+declare
+  kind text := case tg_table_name when 'payments' then 'payment' when 'expenses' then 'expense' when 'members' then 'member' else 'tour' end;
+  previous jsonb := case when tg_op='UPDATE' then to_jsonb(old) end;
+  current_row jsonb := to_jsonb(new);
+  verb text := case when tg_op='INSERT' then 'create' when (current_row->>'deleted')::boolean then 'delete' when (current_row->>'archived')::boolean then 'archive' else 'update' end;
+  summary text;
+begin
+  summary := initcap(kind)||' '||case verb when 'create' then 'added' when 'delete' then 'deleted' when 'archive' then 'archived' else 'updated' end;
+  insert into public.activity_events(actor_id,action,entity_type,entity_id,message,before_data,after_data)
+  values(auth.uid(),verb,kind,new.id,summary,previous,current_row);
+  if kind in ('expense','payment') then
+    insert into public.notifications(event_type,message) values(kind, summary);
+  end if;
+  return new;
+end $$;
+
+do $$ declare tbl text; begin
+  foreach tbl in array array['tour_settings','members','expenses','payments'] loop
+    execute format('create trigger stamp before insert or update on public.%I for each row execute function public.stamp_record()',tbl);
+    execute format('create trigger audit after insert or update on public.%I for each row execute function public.record_event()',tbl);
+  end loop;
+end $$;
+
+create function public.dashboard_snapshot() returns jsonb language sql stable security definer set search_path='' as $$
+select jsonb_build_object(
+  'tour',(select to_jsonb(t)-'created_at'-'updated_at' from public.tour_settings t limit 1),
+  'collected',coalesce((select sum(amount) from public.payments where not deleted),0),
+  'members',coalesce((select jsonb_agg(to_jsonb(m) order by m.name) from (
+    select m.id,m.name,coalesce(sum(p.amount),0) paid from public.members m
+    left join public.payments p on p.member_id=m.id and not p.deleted where not m.archived group by m.id
+  ) m),'[]'::jsonb),
+  'categories',coalesce((select jsonb_agg(to_jsonb(c) order by c.amount desc,c.name) from (
+    select category name,sum(amount) amount from public.expenses where not deleted group by category
+  ) c),'[]'::jsonb),
+  'recent',coalesce((select jsonb_agg(to_jsonb(e) order by e.expense_date desc,e.id) from (
+    select id,title,category,amount,expense_date,payer,receipt_path from public.expenses where not deleted order by expense_date desc,id limit 8
+  ) e),'[]'::jsonb),
+  'activity',coalesce((select jsonb_agg(to_jsonb(a) order by a.created_at desc) from (
+    select id,entity_type,action,created_at from public.activity_events order by created_at desc,id limit 8
+  ) a),'[]'::jsonb)
+) $$;
+revoke all on function public.dashboard_snapshot() from public;
+grant execute on function public.dashboard_snapshot() to anon,authenticated;
+
+create function public.file_visible(path text) returns boolean language sql stable security definer set search_path='' as $$
+select exists(select from public.tour_settings where cover_image_path=path) or exists(
+  select from (select receipt_path from public.expenses where not deleted order by expense_date desc,id limit 8) recent where receipt_path=path
+) $$;
+create policy tour_file_read on storage.objects for select to anon,authenticated using(bucket_id='tour-files' and (public.is_admin() or public.file_visible(name)));
+create policy tour_file_add on storage.objects for insert to authenticated with check(bucket_id='tour-files' and public.is_admin());
+create policy tour_file_remove on storage.objects for delete to authenticated using(bucket_id='tour-files' and public.is_admin());
+update storage.buckets set file_size_limit=4194304 where id='tour-files';
+
+-- A report reads a single database snapshot, even when another edit is committed.
+create function public.export_snapshot() returns jsonb language plpgsql stable security invoker set search_path='' as $$
+begin
+  if not public.is_admin() then raise insufficient_privilege; end if;
+  return jsonb_build_object(
+    'dashboard',public.dashboard_snapshot(),
+    'members',(select coalesce(jsonb_agg(to_jsonb(m) order by m.name),'[]') from public.members m),
+    'expenses',(select coalesce(jsonb_agg(to_jsonb(e) order by e.expense_date,e.id),'[]') from public.expenses e where not deleted),
+    'payments',(select coalesce(jsonb_agg(to_jsonb(p) order by p.payment_at,p.id),'[]') from public.payments p where not deleted)
+  );
+end $$;
+revoke all on function public.export_snapshot() from public,anon;
+grant execute on function public.export_snapshot() to authenticated;
+commit;
+

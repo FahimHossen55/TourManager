@@ -1,0 +1,115 @@
+"use client";
+import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
+import { useState } from "react";
+import {
+  Activity,
+  LayoutDashboard,
+  ReceiptText,
+  Users,
+  Settings,
+  FileText,
+  Wallet,
+  LogOut,
+  Menu,
+  ArrowUpRight,
+} from "lucide-react";
+import Brand from "./brand";
+import ThemeToggle from "./theme-toggle";
+const links = [
+  ["", "Overview", LayoutDashboard],
+  ["tour", "Tour settings", Settings],
+  ["members", "Members", Users],
+  ["expenses", "Expenses", ReceiptText],
+  ["payments", "Payments", Wallet],
+  ["reports", "Reports & exports", FileText],
+  ["activity", "Activity", Activity],
+] as const;
+export default function AdminShell({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const router = useRouter(),
+    path = usePathname(),
+    [open, setOpen] = useState(false),
+    [error, setError] = useState("");
+  if (path === "/admin/login") return children;
+  return (
+    <div className="workspace">
+      {open && (
+        <button
+          className="shade"
+          aria-label="Close menu"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <aside className={"side " + (open ? "opened" : "")}>
+        <a className="brand-link" href="/admin">
+          <Brand />
+        </a>
+        <div className="side-rule" />
+        <div className="side-label">ADMIN WORKSPACE</div>
+        <nav>
+          {links.map(([slug, label, Icon]) => {
+            const href = "/admin" + (slug ? "/" + slug : "");
+            return (
+              <a
+                className={path === href ? "selected" : ""}
+                key={href}
+                href={href}
+              >
+                <Icon size={18} />
+                {label}
+              </a>
+            );
+          })}
+        </nav>
+        <div className="side-bottom">
+          <div className="side-rule" />
+          <button
+            className="admin-link"
+            onClick={async () => {
+              try {
+                const r = await fetch("/api/auth", {
+                  method: "POST",
+                  body: JSON.stringify({ action: "logout" }),
+                });
+                if (!r.ok) throw Error();
+                router.replace("/admin/login");
+                router.refresh();
+              } catch {
+                setError("Sign-out failed. Please try again.");
+              }
+            }}
+          >
+            <LogOut size={17} />
+            Sign out
+          </button>
+        </div>
+      </aside>
+      <div className="main-wrap">
+        <header className="topbar">
+          <button
+            className="mobile-menu icon-button"
+            aria-label="Open menu"
+            onClick={() => setOpen(true)}
+          >
+            <Menu size={20} />
+          </button>
+          <div className="crumb">Admin workspace</div>
+          <div className="top-actions">
+            <ThemeToggle />
+            <Link href="/" className="share">
+              Public dashboard <ArrowUpRight size={15} />
+            </Link>
+          </div>
+        </header>
+        <main className="canvas admin-content">
+          {error && <p role="alert">{error}</p>}
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
