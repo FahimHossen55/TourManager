@@ -16,8 +16,8 @@ export default async function Reports() {
       <section className="panel">
         <h2>Final settlement</h2>
         <p className="footnote">
-          Current expenses are divided equally among {f.members.length} current
-          members. Member dues reflect individual contributions. The cash
+          Current expenses are divided equally among {f.members.length} current{" "}
+          {f.members.length === 1 ? "member" : "members"}. Member dues reflect individual contributions. The cash
           balance includes every recorded contribution, including archived
           members’ payments.
         </p>

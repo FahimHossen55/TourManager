@@ -1,46 +1,63 @@
 import { z } from "zod";
-const text = (max: number) => z.string().trim().min(1).max(max);
-const optional = (max: number) => z.string().trim().max(max).default("");
+const text = (label: string, max: number) =>
+  z
+    .string({ error: `${label} is required.` })
+    .trim()
+    .min(1, `${label} is required.`)
+    .max(max, `${label} must be ${max} characters or fewer.`);
+const optional = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} must be ${max} characters or fewer.`)
+    .default("");
 const amount = z
-  .string()
+  .string({ error: "Amount is required." })
   .regex(
     /^\d{1,10}(\.\d{1,2})?$/,
     "Enter a positive amount with up to two decimal places.",
   )
   .transform(Number)
-  .refine((n) => n > 0, "Amount must be positive.");
-const day = z.iso.date();
+  .refine((n) => n > 0, "Amount must be more than zero.");
+const day = (label: string) => z.iso.date({ error: `Choose a valid ${label}.` });
 export const methods = ["Cash", "bKash", "Nagad", "Bank", "Other"] as const;
 export const schemas = {
   tour_settings: z
     .object({
-      name: text(160),
-      destination: text(160),
-      description: optional(1600),
-      currency: z.string().regex(/^[A-Z]{3}$/),
-      start_date: day,
-      end_date: day,
+      name: text("Tour name", 160),
+      destination: text("Destination", 160),
+      description: optional("Description", 1600),
+      currency: z
+        .string({ error: "Currency is required." })
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter code, such as BDT."),
+      start_date: day("start date"),
+      end_date: day("end date"),
     })
     .refine(
       (v) => v.start_date <= v.end_date,
       "End date must be on or after the start date.",
     ),
-  members: z.object({ name: text(120) }),
+  members: z.object({ name: text("Member name", 120) }),
   expenses: z.object({
-    title: text(160),
+    title: text("Expense title", 160),
     amount,
-    category: text(80),
-    expense_date: day,
-    payer: optional(120),
-    description: optional(1600),
+    category: text("Category", 80),
+    expense_date: day("expense date"),
+    payer: optional("Paid by", 120),
+    description: optional("Description", 1600),
   }),
   payments: z.object({
-    member_id: z.uuid(),
+    member_id: z.uuid({ error: "Select a member." }),
     amount,
-    payment_at: z.iso.datetime({ offset: true }),
-    method: z.enum(methods),
-    reference: optional(150),
-    note: optional(1600),
+    payment_at: z.iso.datetime({
+      offset: true,
+      error: "Choose a valid payment date and time.",
+    }),
+    method: z.enum(methods, { error: "Choose a payment method." }),
+    reference: optional("Reference ID", 150),
+    note: optional("Note", 1600),
   }),
 };
 export async function fileType(file: File, cover: boolean) {

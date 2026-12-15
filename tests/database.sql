@@ -1,5 +1,12 @@
--- Run against a fresh migrated test project as postgres. All fixture records roll back.
+-- Database rules and permissions. Run as postgres: `npm run test:db` (local database).
+-- Everything runs in one transaction and is rolled back, so existing data is untouched.
 begin;
+-- Start from empty ledgers inside this transaction, so the assertions are exact.
+delete from public.payments;
+delete from public.expenses;
+delete from public.members;
+delete from public.activity_events;
+delete from public.notifications;
 insert into auth.users(id) values('1e14328a-c434-438f-ba60-8997dd39c001');
 insert into public.admin_users(id) values('1e14328a-c434-438f-ba60-8997dd39c001');
 set local role authenticated;

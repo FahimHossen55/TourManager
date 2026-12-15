@@ -1,4 +1,4 @@
-// Connects this app to your Supabase project.
+// Connects this app to a hosted Supabase project (for local work, use `npm run db:start`).
 //   npm run setup          – asks for the values, writes .env.local, tests them
 //   npm run setup -- --check – only tests the values already in .env.local
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -50,7 +50,7 @@ async function check(url, key) {
   if (res.status === 401 || /invalid api key|jwt/i.test(body))
     return { ok: false, why: "Supabase rejected the key. Copy the anon / publishable key again (not the service_role / secret key)." };
   if (res.status === 404 || /PGRST202|could not find the function/i.test(body))
-    return { ok: false, schema: true, why: "Connected, but the database tables are missing. Run supabase/setup.sql in the Supabase SQL Editor." };
+    return { ok: false, schema: true, why: "Connected, but the database tables are missing. Run `npm run db:push -- <project-ref>` (or paste supabase/setup.sql into the Supabase SQL Editor)." };
   return { ok: false, why: `Unexpected reply from Supabase (${res.status}): ${body.slice(0, 200)}` };
 }
 
@@ -109,8 +109,9 @@ if (result.ok) {
   console.log(`
 Next:
   1. Restart the app (stop “npm run dev” with Ctrl+C, then run it again).
-  2. Open ${appUrl}/admin/login and sign in with the admin email and password
-     you created in Supabase → Authentication → Users.
+  2. Open ${appUrl}/admin/login and sign in with an admin account: one copied
+     with "npm run admins:push", or one created in Supabase → Authentication → Users
+     and registered in public.admin_users (see README → Deploy to Vercel).
   3. For password-reset emails, add ${appUrl}/auth/recovery under
      Supabase → Authentication → URL Configuration → Redirect URLs.`);
 }

@@ -30,6 +30,7 @@ function eventText(a: Snapshot["activity"][number]) {
     "updated";
   return a.entity_type[0].toUpperCase() + a.entity_type.slice(1) + " " + verb;
 }
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 function dateTime(iso: string) {
   return new Date(iso).toLocaleString("en-GB", {
     timeZone: "Asia/Dhaka",
@@ -147,11 +148,13 @@ export default function Dashboard({
   }
 
   const stats: { label: string; value: string; note: string; tone?: string }[] = [
-    { label: "Total expenses", value: cash(f.expenses), note: data.categories.length + " categories" },
+    { label: "Total expenses", value: cash(f.expenses), note: plural(data.categories.length, "category", "categories") },
     {
       label: "Total collected",
       value: cash(f.collected),
-      note: f.members.length ? `${paidIn} of ${f.members.length} members have paid` : "Member contributions",
+      note: f.members.length
+        ? `${paidIn} of ${plural(f.members.length, "member", "members")} ${paidIn === 1 ? "has" : "have"} paid`
+        : "Member contributions",
     },
     {
       label: "Fund balance",
@@ -162,12 +165,12 @@ export default function Dashboard({
     {
       label: "Cost per head",
       value: cash(f.share),
-      note: f.members.length ? `Expenses ÷ ${f.members.length} members` : "Add members to calculate",
+      note: f.members.length ? `Expenses ÷ ${plural(f.members.length, "member", "members")}` : "Add members to calculate",
     },
     {
       label: "Average collected per head",
       value: cash(f.average),
-      note: f.members.length ? `Collected ÷ ${f.members.length} members` : "Add members to calculate",
+      note: f.members.length ? `Collected ÷ ${plural(f.members.length, "member", "members")}` : "Add members to calculate",
     },
     {
       label: "Funding gap",
@@ -306,7 +309,7 @@ export default function Dashboard({
                   </li>
                   <li>
                     <Users size={15} aria-hidden="true" />
-                    {data.members.length} {data.members.length === 1 ? "member" : "members"}
+                    {plural(data.members.length, "member", "members")}
                   </li>
                   <li>
                     <Clock3 size={15} aria-hidden="true" />

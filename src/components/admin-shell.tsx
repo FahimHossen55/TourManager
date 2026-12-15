@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Activity,
@@ -30,8 +30,7 @@ export default function AdminShell({
 }: {
   children: React.ReactNode;
 }) {
-  const router = useRouter(),
-    path = usePathname(),
+  const path = usePathname(),
     [open, setOpen] = useState(false),
     [error, setError] = useState("");
   if (path === "/admin/login" || path === "/admin/signup") return children;
@@ -78,8 +77,8 @@ export default function AdminShell({
                   body: JSON.stringify({ action: "logout" }),
                 });
                 if (!r.ok) throw Error();
-                router.replace("/admin/login");
-                router.refresh();
+                // Full page load: drops every cached admin page from the browser.
+                window.location.replace("/admin/login");
               } catch {
                 setError("Sign-out failed. Please try again.");
               }

@@ -44,9 +44,9 @@ export async function createReport(
     x.category,
     x.expense_date,
     x.payer,
-    x.amount,
+    Number(x.amount),
     x.description,
-    x.receipt_path ?? "",
+    x.receipt_path ? "Yes" : "",
   ]);
   const payHead = [
     "Member",
@@ -60,6 +60,7 @@ export async function createReport(
     .filter((p) => kind !== "statement" || p.member_id === member)
     .sort(
       (a, b) =>
+        (names.get(a.member_id) ?? "").localeCompare(names.get(b.member_id) ?? "") ||
         a.member_id.localeCompare(b.member_id) ||
         a.payment_at.localeCompare(b.payment_at),
     )
@@ -70,7 +71,7 @@ export async function createReport(
       }),
       p.method,
       p.reference,
-      p.amount,
+      Number(p.amount),
       p.note,
     ]);
   const balanceHead = ["Member", "Equal share", "Paid", "Due", "Excess"];
@@ -173,7 +174,7 @@ export async function createReport(
     import("jspdf-autotable"),
   ]);
   const doc = new jsPDF({ orientation: "landscape" });
-  doc.setTextColor(18, 66, 70);
+  doc.setTextColor(31, 42, 32);
   doc.setFontSize(19);
   doc.text(titles[kind], 14, 18);
   doc.setFontSize(11);
@@ -212,9 +213,10 @@ export async function createReport(
     autoTable(doc, {
       startY: y,
       head: [head],
-      body,
+      // Spreadsheets keep numeric cells; the PDF shows them with two decimals.
+      body: body.map((r) => r.map((c) => (typeof c === "number" ? c.toFixed(2) : c))),
       styles: { fontSize: 9, overflow: "linebreak" },
-      headStyles: { fillColor: [22, 103, 98] },
+      headStyles: { fillColor: [47, 107, 58] },
     });
   if (kind === "summary" || kind === "settlement") {
     table(["Metric", "Value"], summary, start);

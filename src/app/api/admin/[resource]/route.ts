@@ -39,6 +39,7 @@ export async function POST(req: Request, ctx: Ctx) {
   if (id && !z.uuid().safeParse(id).success) return fail("Invalid record.");
   let values: Record<string, unknown>;
   let uploaded = "";
+  let replacedCover: string | null = null;
   if (action === "delete" && id && ["expenses", "payments"].includes(resource))
     values = { deleted: true };
   else if (
@@ -52,11 +53,7 @@ export async function POST(req: Request, ctx: Ctx) {
       Object.fromEntries(form),
     );
     if (!parsed.success)
-      return fail(
-        parsed.error.issues
-          .map((i) => (i.path.join(" ") + " " + i.message).trim())
-          .join(". "),
-      );
+      return fail([...new Set(parsed.error.issues.map((i) => i.message))].join(" "));
     values = parsed.data;
     const file = form.get("file");
     if (file instanceof File && file.size) {
@@ -79,6 +76,14 @@ export async function POST(req: Request, ctx: Ctx) {
         .upload(uploaded, file, { contentType: file.type });
       if (upload.error) return fail("Upload failed. Try again.", 503);
       values[cover ? "cover_image_path" : "receipt_path"] = uploaded;
+      if (cover && id) {
+        const { data: current } = await db
+          .from("tour_settings")
+          .select("cover_image_path")
+          .eq("id", id)
+          .maybeSingle();
+        replacedCover = current?.cover_image_path ?? null;
+      }
     }
   } else return fail("Invalid action.");
   const table = db.from(resource);
@@ -92,5 +97,7 @@ export async function POST(req: Request, ctx: Ctx) {
     if (uploaded) await db.storage.from("tour-files").remove([uploaded]);
     return fail("Save failed. Refresh the record and check your entries.", 409);
   }
+  // The old cover photo is no longer used anywhere. Old receipts are kept for the audit history.
+  if (replacedCover) await db.storage.from("tour-files").remove([replacedCover]);
   return ok({ ok: true });
 }

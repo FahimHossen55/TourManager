@@ -14,10 +14,11 @@
     "db:status": "node scripts/local-db.mjs status",
     "db:push": "node scripts/local-db.mjs push",
     "admins:export": "node scripts/admins.mjs export",
-    "admins:push": "node scripts/admins.mjs push"
+    "admins:push": "node scripts/admins.mjs push",
+    "test": "node --test tests/finance.test.mjs tests/validation.test.mjs",
+    "test:db": "docker exec -i supabase_db_TourManager psql -U postgres -v ON_ERROR_STOP=1 -q -f - < tests/database.sql"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.13",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "jspdf": "^4.2.1",
@@ -26,9 +27,7 @@
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-hook-form": "^7.93.0",
-    "recharts": "^3.11.3",
-    "xlsx": "^0.18.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {

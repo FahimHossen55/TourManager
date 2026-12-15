@@ -26,7 +26,6 @@ export default function SignupForm({ open, deployed }: { open: boolean; deployed
       const v = await res.json();
       if (!res.ok) throw Error(v.error);
       router.replace("/admin");
-      router.refresh();
     } catch (e) {
       setMsg(e instanceof Error && e.message ? e.message : "Connection failed. Try again.");
       setBusy(false);

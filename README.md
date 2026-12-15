@@ -148,14 +148,14 @@ To run the app on your machine against the hosted database instead of Docker, ru
 
 ## Verification
 
-```powershell
+```bash
 npm run lint
-node --test tests/finance.test.mjs tests/validation.test.mjs
+npm test            # finance and validation unit tests
+npm run test:db     # database rules and permissions, against the running local database
 npm run build
-npm start
 ```
 
-Run `tests/database.sql` as the database owner against a fresh, migrated **test** project before adding its administrator. It creates fixtures inside a transaction and rolls them back. The assertions cover aggregation after edits/deletes, archived-member history, audit snapshots, notifications, anonymous permissions, and authenticated non-admin access.
+`npm run test:db` runs `tests/database.sql` inside a single transaction that is always rolled back, so your local data is untouched. It covers totals after edits and deletes, archived-member history, audit snapshots, notifications, anonymous permissions, and access by signed-in non-admins.
 
 ## Cover image
 
