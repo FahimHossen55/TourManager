@@ -1,5 +1,5 @@
 import LoginForm from "@/components/login-form";
-import { configured } from "@/lib/server-db";
+import { configured, deployed, signupOpen } from "@/lib/server-db";
 export default async function Page({
   searchParams,
 }: {
@@ -9,6 +9,8 @@ export default async function Page({
     <LoginForm
       recovery={(await searchParams).recovery}
       connected={configured}
+      signup={signupOpen}
+      deployed={deployed}
     />
   );
 }

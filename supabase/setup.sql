@@ -145,7 +145,7 @@ revoke all on public.admin_users,public.members,public.expenses,public.payments,
 grant select,insert,update on public.members,public.expenses,public.payments,public.tour_settings to authenticated;
 grant select on public.activity_events,public.notifications to authenticated;
 grant update(read) on public.notifications to authenticated;
-create unique index admin_singleton on public.admin_users ((true));
+-- More than one administrator is allowed (see migrations/20261215000000_multiple_admins.sql).
 create unique index tour_singleton on public.tour_settings ((true));
 insert into public.tour_settings(name) select 'Our group tour' where not exists(select from public.tour_settings);
 alter table public.members add constraint member_name_present check(length(trim(name)) between 1 and 120);

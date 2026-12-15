@@ -1,4 +1,3 @@
-import "./tour-dashboard.css";
 import Dashboard from "@/components/dashboard";
 import { publicDashboard, configured } from "@/lib/server-db";
 import { emptySnapshot, dhakaDay } from "@/lib/dashboard";

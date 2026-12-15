@@ -7,7 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "setup": "node scripts/setup.mjs"
+    "setup": "node scripts/setup.mjs",
+    "db:start": "node scripts/local-db.mjs start",
+    "db:stop": "node scripts/local-db.mjs stop",
+    "db:reset": "node scripts/local-db.mjs reset",
+    "db:status": "node scripts/local-db.mjs status",
+    "db:push": "node scripts/local-db.mjs push",
+    "admins:export": "node scripts/admins.mjs export",
+    "admins:push": "node scripts/admins.mjs push"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.13",
@@ -31,7 +38,11 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "supabase": "^3.6.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

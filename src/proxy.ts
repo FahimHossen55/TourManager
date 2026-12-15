@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 export async function proxy(req: NextRequest) {
-  if (req.nextUrl.pathname === "/admin/login") return NextResponse.next();
+  if (["/admin/login", "/admin/signup"].includes(req.nextUrl.pathname))
+    return NextResponse.next();
   const login = NextResponse.redirect(new URL("/admin/login", req.url));
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -18,10 +19,10 @@ export async function proxy(req: NextRequest) {
       },
     },
   });
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user || (await db.rpc("is_admin")).data !== true) return login;
+  // Refresh the session cookie and turn away visitors who aren't signed in.
+  // Each admin page and API route then checks the administrator role itself.
+  const { data } = await db.auth.getClaims();
+  if (!data?.claims?.sub) return login;
   res.headers.set("Cache-Control", "private, no-store");
   return res;
 }

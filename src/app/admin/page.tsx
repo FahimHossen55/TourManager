@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { workspaceData } from "@/lib/admin-data";
 import { finances, money } from "@/lib/dashboard";
 import { ReceiptText, Wallet, Users, FileText, ArrowRight } from "lucide-react";
@@ -19,6 +20,10 @@ export default async function AdminPage() {
           ["Collected", cash(f.collected)],
           ["Fund balance", cash(f.balance)],
           ["Cost per head", cash(f.share)],
+          ["Average collected per head", cash(f.average)],
+          [f.gap > 0 ? "Funding gap" : "Fund surplus", cash(f.gap > 0 ? f.gap : Math.max(f.balance, 0))],
+          ["Current members", String(snapshot.members.length)],
+          ["Funding progress", f.progress === null ? "No expenses yet" : Math.round(f.progress) + "%"],
         ].map(([name, value]) => (
           <div className="metric" key={name}>
             <small>{name}</small>
@@ -41,7 +46,7 @@ export default async function AdminPage() {
         ].map(([slug, title, Icon]) => {
           const Symbol = Icon as typeof Users;
           return (
-            <a
+            <Link
               className="panel shortcut"
               key={String(slug)}
               href={"/admin/" + slug}
@@ -49,7 +54,7 @@ export default async function AdminPage() {
               <Symbol size={19} />
               {String(title)}
               <ArrowRight size={16} />
-            </a>
+            </Link>
           );
         })}
       </div>

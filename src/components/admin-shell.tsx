@@ -34,7 +34,7 @@ export default function AdminShell({
     path = usePathname(),
     [open, setOpen] = useState(false),
     [error, setError] = useState("");
-  if (path === "/admin/login") return children;
+  if (path === "/admin/login" || path === "/admin/signup") return children;
   return (
     <div className="workspace">
       {open && (
@@ -45,23 +45,25 @@ export default function AdminShell({
         />
       )}
       <aside className={"side " + (open ? "opened" : "")}>
-        <a className="brand-link" href="/admin">
+        <Link className="brand-link" href="/admin" onClick={() => setOpen(false)}>
           <Brand />
-        </a>
+        </Link>
         <div className="side-rule" />
         <div className="side-label">ADMIN WORKSPACE</div>
         <nav>
           {links.map(([slug, label, Icon]) => {
             const href = "/admin" + (slug ? "/" + slug : "");
             return (
-              <a
+              <Link
                 className={path === href ? "selected" : ""}
+                aria-current={path === href ? "page" : undefined}
                 key={href}
                 href={href}
+                onClick={() => setOpen(false)}
               >
                 <Icon size={18} />
                 {label}
-              </a>
+              </Link>
             );
           })}
         </nav>

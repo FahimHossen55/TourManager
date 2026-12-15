@@ -8,9 +8,13 @@ import ThemeToggle from "@/components/theme-toggle";
 export default function Login({
   recovery,
   connected = true,
+  signup = false,
+  deployed = false,
 }: {
   recovery?: string;
   connected?: boolean;
+  signup?: boolean;
+  deployed?: boolean;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState(recovery === "ready" ? "password" : "login"),
@@ -68,30 +72,35 @@ export default function Login({
             ? "Enter your administrator email to request a recovery link."
             : "Manage the tour’s shared fund and financial records."}
         </p>
-        {!connected && (
+        {!connected && deployed && (
+          <div className="setup-note" role="status">
+            <b>
+              <DatabaseZap size={16} /> Sign-in isn’t available yet
+            </b>
+            <p>
+              This site hasn’t been connected to its database. Administrator access is managed by the site
+              owner.
+            </p>
+          </div>
+        )}
+        {!connected && !deployed && (
           <div className="setup-note" role="status">
             <b>
               <DatabaseZap size={16} /> Admin sign-in isn’t connected yet
             </b>
-            <p>
-              There is no default login. The admin account lives in your own
-              Supabase project:
-            </p>
+            <p>There is no default login. To create your own admin account:</p>
             <ol>
               <li>
-                Create a free project at supabase.com, then add your admin user
-                under <i>Authentication → Users</i> (tick Auto Confirm).
+                Make sure Docker is running, then run <code>npm run db:start</code>.
               </li>
               <li>
-                Put that email in <code>supabase/setup.sql</code> and run the
-                file in the Supabase <i>SQL Editor</i>.
+                Restart <code>npm run dev</code>.
               </li>
               <li>
-                Run <code>npm run setup</code>, paste the project URL and anon
-                key, and restart the app.
+                Open <code>/admin/signup</code> and create your account.
               </li>
             </ol>
-            <p>Then sign in here with the email and password you chose.</p>
+            <p>Then sign in here with that email and password.</p>
           </div>
         )}
         <form key={mode} className="login-form" onSubmit={submit}>
@@ -141,6 +150,11 @@ export default function Login({
         >
           {mode === "login" ? "Forgot password?" : "Back to sign in"}
         </button>
+        {signup && mode === "login" && (
+          <Link href="/admin/signup" className="text-btn">
+            New here? Create an admin account
+          </Link>
+        )}
         <Link href="/" className="back-link">
           <ArrowLeft size={14} />
           Public dashboard

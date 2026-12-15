@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Plus,
   Pencil,
@@ -54,19 +54,25 @@ export default function AdminLedger({
   resource,
   snapshot,
   roster,
+  initial,
 }: {
   resource: Resource;
   snapshot: Snapshot;
   roster: Roster[];
+  initial?: { rows: Record<string, unknown>[]; total: number };
 }) {
-  const [rows, setRows] = useState<Row[]>([]),
-    [total, setTotal] = useState(0),
+  const [rows, setRows] = useState<Row[]>((initial?.rows ?? []) as Row[]),
+    [total, setTotal] = useState(initial?.total ?? 0),
     [page, setPage] = useState(1),
     [filters, setFilters] = useState(initialFilters),
     [revision, refresh] = useState(0);
-  const [edit, setEdit] = useState<Row | null>(null),
+  const [edit, setEdit] = useState<Row | null>(
+      resource === "tour_settings" && initial
+        ? (((initial.rows[0] as Row | undefined) ?? { id: "" }))
+        : null,
+    ),
     [busy, setBusy] = useState(false),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState(!initial),
     [msg, message] = useState(""),
     [failure, setFailure] = useState(""),
     [notifications, setNotifications] = useState<Row[]>([]);
@@ -85,7 +91,20 @@ export default function AdminLedger({
     currency = latest.tour.currency,
     cash = (v: number | null) => money(v, currency),
     finance = finances(latest);
+  // The server renders page 1 with no filters; fetch only when the view changes.
+  const queryKey = JSON.stringify([activeResource, filters, page, revision]);
+  const loadedKey = useRef(initial ? queryKey : "");
   useEffect(() => {
+    if (!activity) return;
+    const controller = new AbortController();
+    fetch("/api/admin/notifications", { signal: controller.signal, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => v && setNotifications(v.rows))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [activity, revision]);
+  useEffect(() => {
+    if (loadedKey.current === queryKey) return;
     let active = true;
     const controller = new AbortController();
     const load = async () => {
@@ -103,14 +122,8 @@ export default function AdminLedger({
         if (!active) return;
         setRows(json.rows);
         setTotal(json.total);
+        loadedKey.current = queryKey;
         if (tour) setEdit(json.rows[0] ?? { id: "" });
-        if (activity) {
-          const response = await fetch("/api/admin/notifications", {
-            signal: controller.signal,
-          });
-          if (response.ok && active)
-            setNotifications((await response.json()).rows);
-        }
         if (revision) {
           const r = await fetch("/api/dashboard", {
             signal: controller.signal,
@@ -128,7 +141,7 @@ export default function AdminLedger({
       active = false;
       controller.abort();
     };
-  }, [resource, activeResource, filters, page, revision, tour, activity]);
+  }, [queryKey, activeResource, filters, page, revision, tour]);
   async function save(form: FormData) {
     if (busy) return;
     setBusy(true);
@@ -197,6 +210,7 @@ export default function AdminLedger({
             ? { min: ".01", max: "9999999999.99", step: ".01" }
             : {})}
           {...(name === "category" ? { list: "categories" } : {})}
+          {...(name === "payer" ? { list: "payers" } : {})}
         />
       </label>
     );
@@ -288,6 +302,11 @@ export default function AdminLedger({
               </datalist>
               {field("expense_date", "Expense date", "date", true, dhakaDay())}
               {field("payer", "Paid by (optional)")}
+              <datalist id="payers">
+                {latest.members.map((m) => (
+                  <option key={m.id}>{m.name}</option>
+                ))}
+              </datalist>
             </>
           )}
           {payments && (

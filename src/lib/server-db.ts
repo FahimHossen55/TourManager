@@ -1,11 +1,29 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient as publicClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { sample, emptySnapshot, type Snapshot } from "./dashboard";
 
 export const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 export const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 export const configured = Boolean(url && key && !url.includes("your-project"));
+
+/** Self-service admin sign-up: only for a local database started with `npm run db:start`. */
+const localDatabase = (() => {
+  try {
+    return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+})();
+/** True on Vercel or any production build: hide local-development instructions there. */
+export const deployed =
+  Boolean(process.env.VERCEL) || process.env.NODE_ENV === "production";
+export const signupOpen =
+  configured &&
+  localDatabase &&
+  process.env.ADMIN_SIGNUP === "open" &&
+  Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 export async function sessionDatabase() {
   const store = await cookies();
@@ -26,15 +44,18 @@ export async function sessionDatabase() {
     },
   });
 }
-export async function adminDatabase() {
+/**
+ * The signed-in administrator's database client, or null.
+ * Cached per request, so a page and its helpers check the session only once.
+ * getClaims() verifies the token locally when the project uses asymmetric JWT keys.
+ */
+export const adminDatabase = cache(async () => {
   if (!configured) return null;
   const db = await sessionDatabase();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user) return null;
+  const { data } = await db.auth.getClaims();
+  if (!data?.claims?.sub) return null;
   return (await db.rpc("is_admin")).data === true ? db : null;
-}
+});
 export async function publicDashboard() {
   if (!configured) return { data: sample, demo: true };
   const db = publicClient(url, key, {

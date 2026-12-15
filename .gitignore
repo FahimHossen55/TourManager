@@ -40,3 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# local prompts
+/prompt/
+
+# Local admin exports (password hashes): never commit
+admin-accounts*.json
